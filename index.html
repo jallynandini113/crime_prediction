@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CrimeSight — Hotspot Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- ░░ SIDEBAR ░░ -->
+<aside class="sidebar">
+  <div class="logo">
+    <span class="logo-icon">⬡</span>
+    <span class="logo-text">Crime<strong>Sight</strong></span>
+  </div>
+  <nav>
+    <a href="#dashboard" class="nav-link active">Dashboard</a>
+    <a href="#predict"   class="nav-link">Predict</a>
+    <a href="#charts"    class="nav-link">Analytics</a>
+    <a href="#hotspots"  class="nav-link">Hotspots</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span>ML Model: Random Forest</span>
+  </div>
+</aside>
+
+<!-- ░░ MAIN CONTENT ░░ -->
+<main class="main">
+
+  <!-- ── HEADER ── -->
+  <header class="page-header" id="dashboard">
+    <div>
+      <h1>Crime Hotspot <span class="accent">Prediction</span></h1>
+      <p class="subtitle">Machine learning–powered crime analytics dashboard</p>
+    </div>
+    <div class="header-badge">LIVE MODEL</div>
+  </header>
+
+  <!-- ── STAT CARDS ── -->
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-value">{{ total_crimes }}</div>
+      <div class="stat-label">Total Records</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🗂</div>
+      <div class="stat-value">{{ unique_types }}</div>
+      <div class="stat-label">Crime Types</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🔒</div>
+      <div class="stat-value">{{ arrest_rate }}%</div>
+      <div class="stat-label">Arrest Rate</div>
+    </div>
+    <div class="stat-card highlight">
+      <div class="stat-icon">⚠️</div>
+      <div class="stat-value">{{ top_crime }}</div>
+      <div class="stat-label">Most Common Crime</div>
+    </div>
+  </section>
+
+  <!-- ── PREDICTION FORM ── -->
+  <section class="section" id="predict">
+    <h2 class="section-title">🔮 Predict Crime Type</h2>
+    <div class="card predict-card">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label>Hour of Day (0–23)</label>
+          <input type="number" id="hour" min="0" max="23" value="14" placeholder="e.g. 14">
+        </div>
+
+        <div class="form-group">
+          <label>Day of Week</label>
+          <select id="day">
+            <option value="0">Sunday</option>
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4" selected>Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Month</label>
+          <select id="month">
+            <option value="1">January</option><option value="2">February</option>
+            <option value="3">March</option><option value="4">April</option>
+            <option value="5" selected>May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option>
+            <option value="9">September</option><option value="10">October</option>
+            <option value="11">November</option><option value="12">December</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>District (1–10)</label>
+          <input type="number" id="district" min="1" max="10" value="3" placeholder="e.g. 3">
+        </div>
+
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="number" id="latitude" step="0.0001" value="41.8827" placeholder="e.g. 41.8827">
+        </div>
+
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="number" id="longitude" step="0.0001" value="-87.6233" placeholder="e.g. -87.6233">
+        </div>
+
+      </div>
+
+      <button class="btn-predict" onclick="predict()">
+        <span>Run Prediction</span> →
+      </button>
+
+      <!-- Result Box -->
+      <div class="result-box" id="result-box" style="display:none">
+        <div class="result-header">
+          <span class="result-label">Predicted Crime</span>
+          <span class="risk-badge" id="risk-badge">HIGH</span>
+        </div>
+        <div class="result-crime" id="result-crime">THEFT</div>
+        <div class="prob-bars" id="prob-bars"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── CHARTS ── -->
+  <section class="section" id="charts">
+    <h2 class="section-title">📈 Analytics</h2>
+    <div class="charts-grid">
+
+      <div class="card chart-card">
+        <h3>Crime Type Distribution</h3>
+        <canvas id="crimeTypeChart"></canvas>
+      </div>
+
+      <div class="card chart-card">
+        <h3>Crimes by Hour of Day</h3>
+        <canvas id="hourlyChart"></canvas>
+      </div>
+
+      <div class="card chart-card">
+        <h3>Crimes by Day of Week</h3>
+        <canvas id="dailyChart"></canvas>
+      </div>
+
+      <div class="card chart-card">
+        <h3>Arrest Rate by Crime Type (%)</h3>
+        <canvas id="arrestChart"></canvas>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── HOTSPOT TABLE ── -->
+  <section class="section" id="hotspots">
+    <h2 class="section-title">📍 Top Crime Hotspots</h2>
+    <div class="card">
+      <table class="hotspot-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Latitude</th><th>Longitude</th><th>Crime Count</th><th>Risk Level</th>
+          </tr>
+        </thead>
+        <tbody id="hotspot-body">
+          <tr><td colspan="5">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
